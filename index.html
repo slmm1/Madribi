@@ -7,6 +7,63 @@
 <meta name="apple-mobile-web-app-title" content="مدربي"/>
 <title>مدربي 💪</title>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800;900&display=swap" rel="stylesheet"/>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+  import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAr1aNnx7Ogvb4SmUzfHNxKETzkK_EqEBE",
+    authDomain: "madribi-dd0f6.firebaseapp.com",
+    projectId: "madribi-dd0f6",
+    storageBucket: "madribi-dd0f6.firebasestorage.app",
+    messagingSenderId: "830562305043",
+    appId: "1:830562305043:web:441d2f67772268f3252be6"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const USER_ID = "salem_main";
+  const docRef = doc(db, "users", USER_ID);
+
+  // Save to Firestore
+  window.saveToCloud = async function(data) {
+    try {
+      await setDoc(docRef, data, { merge: true });
+    } catch(e) { console.error("Save error:", e); }
+  };
+
+  // Load from Firestore on startup
+  window.loadFromCloud = async function() {
+    try {
+      const snap = await getDoc(docRef);
+      if (snap.exists()) {
+        const data = snap.data();
+        // Merge cloud data into localStorage
+        Object.entries(data).forEach(([k,v]) => {
+          try { localStorage.setItem(k, JSON.stringify(v)); } catch{}
+        });
+        window._cloudLoaded = true;
+        if(window.render) window.render();
+      }
+    } catch(e) { console.error("Load error:", e); }
+  };
+
+  // Listen for realtime changes (sync between devices)
+  onSnapshot(docRef, (snap) => {
+    if(!snap.exists()) return;
+    if(!window._initialLoadDone) return;
+    const data = snap.data();
+    Object.entries(data).forEach(([k,v]) => {
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch{}
+    });
+    if(window.render) window.render();
+  });
+
+  // Call loadFromCloud when page loads
+  window.addEventListener('load', () => {
+    window.loadFromCloud().then(() => { window._initialLoadDone = true; });
+  });
+</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{font-family:'Tajawal',sans-serif;direction:rtl;padding-bottom:140px;font-size:14px;transition:background 0.3s,color 0.3s}
@@ -51,7 +108,16 @@ const THEMES={
   light:{bg:"#f8fafc",card:"#ffffff",card2:"#f1f5f9",border:"#e2e8f0",border2:"#cbd5e1",accent:"#ea6c00",green:"#16a34a",red:"#dc2626",blue:"#2563eb",text:"#0f172a",muted:"#64748b",yellow:"#ca8a04",purple:"#9333ea",teal:"#0d9488",inputBg:"#f8fafc"},
 };
 const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch{return d;}};
-const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
+const sv=(k,v)=>{
+  try{localStorage.setItem(k,JSON.stringify(v));}catch{}
+  // Sync to cloud - collect all data and save
+  if(window.saveToCloud){
+    const keys=["week","sets","wlogs","mlogs","slogs","meas","sched","waterLogs","waterGoal","prs","savedMeals","theme"];
+    const data={};
+    keys.forEach(key=>{try{const val=localStorage.getItem(key);if(val) data[key]=JSON.parse(val);}catch{}});
+    window.saveToCloud(data);
+  }
+};
 let C=THEMES[ld("theme","dark")];
 
 // ═══════════════════════════════════════════════════════
@@ -989,7 +1055,7 @@ function render(){
     <div class="hdr" style="background:${C.card};border-bottom:1px solid ${C.border}">
       <div>
         <div style="font-size:17px;font-weight:900;color:${C.accent}">💪 مدربك</div>
-        <div style="font-size:10px;color:${C.muted}">Full Body • RPE • Cut • W${S.week}</div>
+        <div style="font-size:10px;color:${C.muted}">Full Body • RPE • Cut • W${S.week} ${window._initialLoadDone?'☁️✅':'⏳'}</div>
       </div>
       <div style="display:flex;gap:7px;align-items:center">
         <button onclick="S.theme=S.theme==='dark'?'light':'dark';sv('theme',S.theme);render()" style="background:${C.card2};border:1px solid ${C.border};border-radius:20px;padding:5px 10px;cursor:pointer;font-size:14px;font-family:'Tajawal',sans-serif">${S.theme==="dark"?"☀️":"🌙"}</button>
